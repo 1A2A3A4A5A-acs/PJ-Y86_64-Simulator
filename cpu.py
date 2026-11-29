@@ -121,6 +121,8 @@ class Y86Simulator:
         self.ifun = byte0 & 0x0F
 
         # 1) 操作码合法性检查：只允许 0x0 ~ 0xB 共 12 种合法指令
+        #    按课程文档，INS 只由 icode 判定；ifun 越界、寄存器字段非法属于规范
+        #    未定义的行为，课本 SEQ 同样不校验，这里保持一致（不额外报 INS）。
         if self.icode > I_POPQ:
             self.STAT = INS
             return
@@ -174,12 +176,13 @@ class Y86Simulator:
         srcA = RNONE
         srcB = RNONE
         
-        # 1) 依据指令类型确定源寄存器
+        # 1) 依据指令类型确定源寄存器（对应 CS:APP 图 4.18 的 srcA/srcB 逻辑）
         #    rA 字段作为源：rrmovq / rmmovq / OPq / pushq
         if self.icode in (I_RRMOVQ, I_RMMOVQ, I_ALU, I_PUSHQ):
             srcA = self.rA
-        #    隐式使用 %rsp：popq / ret / call
-        elif self.icode in (I_POPQ, I_RET, I_CALL):
+        #    隐式使用 %rsp：popq / ret
+        #    注意 call 只把 %rsp 接到 srcB（HCL 里 srcA 为 RNONE），不需要读 srcA
+        elif self.icode in (I_POPQ, I_RET):
             srcA = RSP
 
         #    rB 字段作为源：rmmovq / mrmovq / OPq
